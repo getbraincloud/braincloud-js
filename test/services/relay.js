@@ -1,5 +1,5 @@
 const setup = require('../lib/setup')
-const { testModule, asyncTest, resolveTest, passed, failed, ok, equal, nequal, greaterEq } = require('../lib/harness')
+const { testModule, asyncTest, resolveTest, skipTest, passed, failed, ok, equal, nequal, greaterEq } = require('../lib/harness')
 const { UserA, UserB, UserC, password, GAME_ID, SECRET, GAME_VERSION, SERVER_URL, PARENT_LEVEL_NAME, CHILD_APP_ID, CHILD_SECRET, PEER_NAME, REDIRECT_APP_ID, initializeClient, setUpWithAuthenticate, tearDownLogout } = setup
 
 async function testRelay() {
@@ -115,8 +115,13 @@ async function testRelay() {
                     clearTimeout(timeoutId)
                     if (result.data.reason.code == setup.bc.reasonCodes.RTT_ROOM_READY)
                     {
-                        // wss uses the server-provided URL as-is; no port
-                        if (secure) ok(!!server.connectData.secureUrl, "connectData has secureUrl")
+                        // wss uses the server-provided URL as-is; no port. Only sent when the app has relayServerSecureEnabled.
+                        if (secure && !server.connectData.secureUrl)
+                        {
+                            skipTest("connectData has no secureUrl")
+                            return
+                        }
+                        if (secure) ok(true, "connectData has secureUrl")
                         setup.bc.relay.connect({
                             ssl: secure,
                             host: secure ? server.connectData.secureUrl : server.connectData.address,
@@ -174,7 +179,8 @@ async function testRelay() {
     }
 
     await connectFullFlow(false)
-    await connectFullFlow(true)
+    // Set by bccm for envs without relay WSS yet
+    if (typeof process === "undefined" || !process.env.BC_SKIP_WSS) await connectFullFlow(true)
 
     await asyncTest("connectNoAuth()", 2, () => {
         // Force timeout after 5 mins

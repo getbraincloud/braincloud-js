@@ -72,6 +72,7 @@ var test_name;
 var test_count = 0;
 var test_passed = 0;
 var resolve_test;
+var test_skipped = null;
 var sub_testCount = 0;
 var sub_testPass = 0;
 
@@ -81,6 +82,13 @@ const TEST_TIMEOUT_MS = 10 * 60 * 1000;
 function resolveTest(...args)
 {
     if (resolve_test) resolve_test(...args);
+}
+
+// Ends the current test as skipped (e.g. the server isn't set up for it) instead of failed.
+function skipTest(reason)
+{
+    test_skipped = reason || "skipped";
+    resolveTest();
 }
 
 // A throw inside a server callback would otherwise kill node and drop every later test.
@@ -138,6 +146,7 @@ async function asyncTest(name, expected, testFn)
     if (testFn)
     {
         sub_testPass = 0;
+        test_skipped = null;
 
         let timeoutId;
         try
@@ -173,7 +182,14 @@ async function asyncTest(name, expected, testFn)
             runstate: "Runnable"
         };
 
-        if (sub_testPass === expected)
+        if (test_skipped)
+        {
+            ++test_passed;
+            test_result.result = "Skipped"
+            test_result.skip_text = test_skipped;
+            console.log("\x1b[36m" + test_name + " \x1b[33m[SKIPPED]\x1b[0m " + test_skipped);
+        }
+        else if (sub_testPass === expected)
         {
             ++test_passed;
             test_result.result = "Passed"
@@ -288,6 +304,10 @@ function outputXML(time_start, time_end)
             {
                 output += `>\n      <failure>\n        <message><![CDATA[${test_case.failure_text}]]></message>\n      </failure>\n    </testcase>\n`
             }
+            else if (test_case.result == "Skipped")
+            {
+                output += `>\n      <skipped message="${String(test_case.skip_text).replace(/"/g, "&quot;")}" />\n    </testcase>\n`
+            }
             else
             {
                 output += ` />\n`
@@ -308,6 +328,7 @@ module.exports = {
     testModule,
     asyncTest,
     resolveTest,
+    skipTest,
     passed,
     failed,
     ok,
