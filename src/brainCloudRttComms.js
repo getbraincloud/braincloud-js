@@ -166,7 +166,16 @@ function BrainCloudRttComms (m_client) {
     //> END
   }
 
+  // The server drops the network report with the connection; an attempt in progress can't report
+  bcrtt._directDisconnected = function () {
+    var c = bcrtt.m_client
+    if (c && c.directProbe) c.directProbe.onRttDisconnected()
+    if (c && c.directConnector) c.directConnector.onRttDisconnected()
+  }
+
   bcrtt.onSocketError = function (e) {
+    // Before the failure callback, which may turn direct connect off: the report is already gone
+    bcrtt._directDisconnected()
     if (bcrtt.isRTTEnabled()) {
       // Don't spam errors if we get multiple ones
       bcrtt.connectCallback.failure('error')
@@ -176,6 +185,7 @@ function BrainCloudRttComms (m_client) {
   }
 
   bcrtt.onSocketClose = function (e) {
+    bcrtt._directDisconnected()
     if (bcrtt.isRTTEnabled()) {
       // Don't spam errors if we get multiple ones
       bcrtt.connectCallback.failure('close')
@@ -237,6 +247,7 @@ function BrainCloudRttComms (m_client) {
             bcrtt.connectionId = result.data.cxId
             DEFAULT_RTT_HEARTBEAT = result.data.heartbeatSeconds //make default heartbeat match the heartbeat the server gives us
             bcrtt.startHeartbeat()
+            if (bcrtt.m_client && bcrtt.m_client.directProbe) bcrtt.m_client.directProbe.onRttConnected()
             bcrtt.connectCallback.success(result)
           } else if (result.operation == 'DISCONNECT') {
             disconnectedWithReason = true
@@ -314,8 +325,13 @@ function BrainCloudRttComms (m_client) {
 
   bcrtt.onRecv = function (result) {
     if (bcrtt._debugEnabled) {
-      console.log('WS RECV: ' + JSON.stringify(result))
+      // Pair keys and other players' addresses have no place in a log
+      console.log('WS RECV: ' + BCDirectConnector.redactForLog(JSON.stringify(result)))
     }
+
+    // Direct connect events go to the library first; peers' addresses never reach the game
+    var connector = bcrtt.m_client && bcrtt.m_client.directConnector
+    if (connector && connector.filterEvent(result)) return
 
     if (bcrtt.callbacks[result.service]) {
       bcrtt.callbacks[result.service](result)
@@ -366,6 +382,8 @@ function BrainCloudRttComms (m_client) {
           console.log(result)
         }
         if (result.status == 200) {
+          // Present only when direct connect is available to this app
+          if (bcrtt.m_client.directProbe) bcrtt.m_client.directProbe.setStunSection(result.data.stun)
           for (var i = 0; i < result.data.endpoints.length; ++i) {
             var endpoint = result.data.endpoints[i]
             if (endpoint.protocol === 'ws') {
@@ -404,6 +422,7 @@ function BrainCloudRttComms (m_client) {
       return
     } else {
       bcrtt._rttConnectionStatus = bcrtt.RTTConnectionStatus.DISCONNECTING
+      bcrtt._directDisconnected()
 
       if (bcrtt.heartbeatId) {
         //> REMOVE IF K6

@@ -83,6 +83,7 @@ const tests = [
     require('./services/blockchain'),
     require('./services/campaign'),
 
+    require('./services/direct'),
     require('./services/rtt'),
     require('./services/comms'),
     require('./services/wrapper'),
