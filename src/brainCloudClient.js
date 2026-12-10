@@ -65,6 +65,8 @@ function BrainCloudClient () {
     bcc.brainCloudManager = new BrainCloudManager()
     bcc.brainCloudRttComms = new BrainCloudRttComms(this)
     bcc.brainCloudRelayComms = new BrainCloudRelayComms(this)
+    bcc.directProbe = new BCDirectNatProbe(bcc)
+    bcc.directConnector = new BCDirectConnector(bcc, bcc.directProbe)
 
     bcc.brainCloudManager.abtests = bcc.abtests
     bcc.brainCloudManager.asyncMatch = bcc.asyncMatch

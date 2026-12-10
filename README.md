@@ -188,3 +188,38 @@ examples of use:
                     resolve_test();
                 });
 ```
+
+## Relay: connecting from ROOM_READY
+Connect straight from the lobby's `ROOM_READY` event, whatever kind of server it launched:
+```js
+_bc.rttService.registerRTTLobbyCallback(function (msg) {
+    if (msg.operation === "ROOM_READY") {
+        _bc.relay.connectFromRoomReady(_bc.relay.ConnectionType.WEBSOCKET, true, msg,
+            function () { console.log("Connected via " + _bc.relay.getConnectionType()) },
+            function (error) { console.log("Relay failed: " + error) })
+    }
+});
+```
+
+## Direct Connect (Node.js)
+Players in a small relay lobby can connect peer to peer instead of through a relay server. Turn it on once
+after initializing; while on, each RTT connection tests the network (STUN) and reports it to brainCloud. A lobby
+whose type allows direct connect, and whose members can all connect, then tries it; its `ROOM_READY` has
+`connectData.type === "direct"` and `connectFromRoomReady` connects peer to peer. Otherwise the lobby uses its
+relay server as usual. Sending, callbacks and `endMatch` work the same.
+```js
+_bc.relay.enableDirectConnect(true);
+// Optional: progress for a loading screen or HUD, as DIRECT_STATUS system messages
+_bc.relay.enableDirectStatus(true);
+```
+- Node.js only: it needs UDP. In a browser (and React Native) it stays off, and a lobby with a browser player uses
+  its relay server for everyone.
+- Direct connect shares IP addresses within the lobby. Turning it off withdraws the report.
+- `resumeDirect()` retries peers lost to silence. A player that left mid-match can connect again with
+  `{ connectionType: "DIRECT", lobbyId }` within 60 seconds (`getResumableDirectLobbyId()`).
+
+### Direct Connect: Encryption and Export Compliance
+Direct traffic is always authenticated (`hmac-sha256`). To encrypt it too (`chacha20-poly1305`, from Node's own
+crypto), set the environment variable `BRAINCLOUD_DIRECT_CONNECT_ENCRYPTION=1` before starting. It is opt-in
+because encryption can be subject to export controls; check what applies to your game before shipping it.
+A lobby type that requires encryption uses its relay server when any member can't encrypt.
