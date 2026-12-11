@@ -238,7 +238,7 @@ function BrainCloudClient () {
     bcc.brainCloudRelayComms.brainCloudClient = bcc // Circular reference
   }
 
-  bcc.version = "6.1.1";
+  bcc.version = "6.2.0";
   bcc.countryCode
   bcc.languageCode
 
