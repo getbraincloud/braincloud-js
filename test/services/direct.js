@@ -310,6 +310,10 @@ async function testDirectReport () {
     await asyncTest('report after RTT connects, withdrawn when turned off', async () => {
         const e = checks()
         const bc = setup.bc
+        // Direct connect is only deployed on internal for now
+        if (!/\/\/api\.internal\.braincloudservers\.com/.test(bc.brainCloudClient.brainCloudManager._serverUrl)) {
+            return skipTest('direct connect is only on internal for now')
+        }
         const probe = bc.brainCloudClient.directProbe
         bc.relay.enableDirectConnect(true)
         e(bc.relay.isDirectConnectEnabled(), 'enabled')
