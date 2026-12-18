@@ -67,7 +67,8 @@ function BCDirectNatProbe (client) {
       self.stunHost = stun.host
       self.stunPort = stun.port
     }
-    if (typeof stun.token === 'string') self.stunToken = P.Buffer.from(stun.token, 'base64')
+    // Browsers have no Buffer; throwing here aborts the RTT connect response.
+    if (typeof stun.token === 'string' && P.available) self.stunToken = P.Buffer.from(stun.token, 'base64')
   }
 
   // STUN addresses for this connection, resolved once and shared with the connector ([] until then)
